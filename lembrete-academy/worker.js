@@ -51,9 +51,22 @@ const eur = (n) => `${Math.round(Number(n) || 0).toLocaleString("pt-PT")} €`;
 
 /* ---------- dados do sistema ---------- */
 async function lerSistema(env) {
-  const url = (env.SUPA_URL || SUPA_URL_PADRAO) + "/rest/v1/academy_data?id=eq.main&select=data";
+  const base = env.SUPA_URL || SUPA_URL_PADRAO;
   const key = env.SUPA_KEY || SUPA_KEY_PADRAO;
-  const r = await fetch(url, { headers: { apikey: key, Authorization: "Bearer " + key } });
+  // Com CHAVE_LEMBRETE definida (Cloudflare > Settings > Variables) lê pela função protegida;
+  // sem ela, mantém a leitura antiga (deixa de funcionar quando a tabela for fechada).
+  if (env.CHAVE_LEMBRETE) {
+    const r = await fetch(base + "/rest/v1/rpc/ler_dados_lembrete", {
+      method: "POST",
+      headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_chave: env.CHAVE_LEMBRETE }),
+    });
+    if (!r.ok) throw new Error("Supabase " + r.status);
+    const d = await r.json();
+    if (!d) throw new Error("sem dados na linha 'main'");
+    return d;
+  }
+  const r = await fetch(base + "/rest/v1/academy_data?id=eq.main&select=data", { headers: { apikey: key, Authorization: "Bearer " + key } });
   if (!r.ok) throw new Error("Supabase " + r.status);
   const rows = await r.json();
   if (!rows.length || !rows[0].data) throw new Error("sem dados na linha 'main'");
